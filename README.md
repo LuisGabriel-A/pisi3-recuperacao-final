@@ -15,6 +15,26 @@ Eu usei dados de hora em hora de uma estação meteorológica do Recife para res
 - No Recife, os dois modelos avisam bem menos na estação seca. Quando eu usei um limiar para cada estação, essa diferença caiu.
 - No Brasil, o Random Forest avisa 66% das chuvas no Sul e só 41% no Centro-Oeste. Com um limiar para cada região, a diferença caiu de 25 para 9 pontos.
 
+## Painel interativo
+
+Eu montei um painel em Dash com os resultados. Nele, você muda os filtros, escolhe o limiar do alerta e testa a previsão com outros valores.
+
+![Tela para testar a previsão, com a chance de chuva nos dois modelos e o SHAP da hora escolhida](figuras/painel_teste.png)
+
+| Tipos de tempo | Modelos |
+|---|---|
+| ![Grupos do K-Means e silhueta de cada grupo](figuras/painel_grupos.png) | ![Chuvas avisadas, alarmes falsos e SHAP global](figuras/painel_modelos.png) |
+| **Justiça** | **A chuva no Recife** |
+| ![Chuvas avisadas e alarme falso por região](figuras/painel_justica.png) | ![Chuva por mês e por hora do dia](figuras/painel_chuva.png) |
+
+| Tela | O que você pode fazer |
+|---|---|
+| A chuva | Filtrar por ano e trocar a medida |
+| Tipos de tempo | Trocar o algoritmo e mudar o k de 2 a 20 |
+| Modelos | Trocar o modelo, a época do ano e o limiar, e ver o que acontece com os alarmes falsos |
+| Justiça | Comparar regiões, estações do ano e períodos do dia, com um limiar para todos ou um para cada grupo |
+| Testar a previsão | Mudar as medições, ver a nova chance de chuva, o que pesou nela e qual mudança viraria o alerta |
+
 ## Onde ver cada parte
 
 | Etapa | O que tem | Arquivo |
@@ -136,7 +156,12 @@ notebooks/
   03_classificacao.ipynb      modelos, SHAP e justiça
   04_justica_regioes.ipynb    comparação entre as regiões do Brasil
   preparo.py                  leitura dos dados e criação das variáveis
-figuras/           gráficos usados nesta página
+painel/
+  app.py                      painel em Dash
+  preparar.py                 salva os modelos e os dados que o painel usa
+  dados/                      modelos treinados e resultados prontos
+figuras/           gráficos e telas usados nesta página
+render.yaml        configuração para publicar o painel
 requirements.txt   bibliotecas e versões
 ```
 
@@ -149,6 +174,12 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 jupyter notebook notebooks
+```
+
+Para abrir o painel no seu computador, rode o comando e entre em http://localhost:8050:
+
+```powershell
+python painel/app.py
 ```
 
 ## Artigo

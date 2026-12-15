@@ -1,0 +1,77 @@
+/* Base no Carbon, da IBM: plano, reto, uma cor de destaque e linhas finas. */
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;600&display=swap");
+
+:root {
+  --azul: #0f62fe;
+  --tinta: #161616;
+  --suave: #525252;
+  --linha: #e0e0e0;
+  --fundo: #f4f4f4;
+  --lado: max(24px, calc((100vw - 1280px) / 2));
+  --Dash-Fill-Interactive-Strong: #0f62fe;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "IBM Plex Sans", system-ui, sans-serif; font-size: 16px; line-height: 1.5; color: var(--tinta); background: #fff; }
+h1, h2, h3, p, figure { margin: 0; }
+h3 { font-size: 20px; font-weight: 400; }
+a { color: inherit; text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; }
+
+.topo { background: var(--tinta); color: #fff; padding: 20px var(--lado); display: flex; flex-wrap: wrap; gap: 4px 32px; align-items: baseline; justify-content: space-between; }
+.topo h1 { font-size: 20px; font-weight: 600; }
+.topo p { font-size: 14px; color: #c6c6c6; }
+.rodape { border-top: 1px solid var(--linha); color: var(--suave); font-size: 14px; padding: 24px var(--lado); }
+
+.abas { display: flex !important; flex-direction: row !important; overflow-x: auto; padding: 0 var(--lado); background: #fff; border-bottom: 1px solid var(--linha); }
+.aba { flex: none !important; width: auto !important; border: 0 !important; border-bottom: 3px solid transparent !important; background: none !important; padding: 16px 20px !important; font-size: 15px; color: var(--suave) !important; cursor: pointer; white-space: nowrap; transition: color .15s; }
+.aba:hover { color: var(--tinta) !important; }
+.aba-ativa { border-bottom-color: var(--azul) !important; color: var(--tinta) !important; font-weight: 600; }
+
+.pagina { max-width: 1328px; margin: 0 auto; padding: 48px 24px 72px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; }
+.abertura h2 { font-size: clamp(30px, 4vw, 42px); font-weight: 300; line-height: 1.2; margin-bottom: 8px; }
+.abertura p, .leitura { color: var(--suave); max-width: 72ch; }
+.nota { margin-top: 12px; }
+.bloco { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+
+.filtros { background: var(--fundo); padding: 16px 20px; display: flex; flex-wrap: wrap; gap: 16px 48px; align-items: flex-start; }
+.filtro { min-width: 0; }
+.filtro > label { display: block; font-size: 13px; color: var(--suave); margin-bottom: 8px; }
+.filtro.largo { flex: 1 1 340px; }
+.filtro.estreito { width: 300px; }
+
+.numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 24px; border-top: 1px solid var(--tinta); }
+.numeros > div { padding-top: 16px; }
+.valor { display: block; font-size: 36px; font-weight: 300; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.rotulo { font-size: 14px; color: var(--suave); }
+
+.dupla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
+.figura { min-width: 0; }
+figcaption { margin-bottom: 12px; display: flex; flex-direction: column; }
+figcaption strong { font-weight: 600; }
+figcaption span { font-size: 14px; color: var(--suave); }
+
+.teste { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 48px; align-items: start; }
+.controles { background: var(--fundo); padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.resultado { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.cartoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.cartao { border-top: 1px solid var(--tinta); padding-top: 16px; }
+.cartao h3 { font-size: 16px; }
+.cartao .valor { font-size: 48px; }
+.cartao p { font-size: 14px; color: var(--suave); margin-top: 8px; }
+.alerta { display: inline-block; padding: 4px 12px; margin-top: 8px; font-size: 14px; }
+.alerta.sim { background: #da1e28; color: #fff; }
+.alerta.nao { background: var(--linha); }
+#contrafactual p { margin-bottom: 12px; }
+
+@media (max-width: 900px) {
+  .dupla, .teste { grid-template-columns: minmax(0, 1fr); }
+  .pagina { padding-top: 32px; }
+}
+@media (max-width: 520px) {
+  .cartoes { grid-template-columns: minmax(0, 1fr); }
+  .filtro.estreito, .filtro.largo { width: 100%; flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
