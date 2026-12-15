@@ -17,23 +17,25 @@ Eu usei dados de hora em hora de uma estação meteorológica do Recife para res
 
 ## Painel interativo
 
-Eu montei um painel em Dash com os resultados. Nele, você muda os filtros, escolhe o limiar do alerta e testa a previsão com outros valores.
+**[Abrir o painel: chuva-recife.onrender.com](https://chuva-recife.onrender.com)**
 
-![Tela para testar a previsão, com a chance de chuva nos dois modelos e o SHAP da hora escolhida](figuras/painel_teste.png)
+Eu montei um painel em Dash com os resultados. Nele, você muda os filtros, escolhe o limiar do alerta e testa a previsão com outros valores. A hospedagem é gratuita, então a primeira abertura pode demorar cerca de 1 minuto.
+
+[![Tela para testar a previsão, com a chance de chuva nos dois modelos e o SHAP da hora escolhida](figuras/painel_teste.png)](https://chuva-recife.onrender.com/#teste)
 
 | Tipos de tempo | Modelos |
 |---|---|
-| ![Grupos do K-Means e silhueta de cada grupo](figuras/painel_grupos.png) | ![Chuvas avisadas, alarmes falsos e SHAP global](figuras/painel_modelos.png) |
+| [![Grupos do K-Means e silhueta de cada grupo](figuras/painel_grupos.png)](https://chuva-recife.onrender.com/#grupos) | [![Chuvas avisadas, alarmes falsos e SHAP global](figuras/painel_modelos.png)](https://chuva-recife.onrender.com/#modelos) |
 | **Justiça** | **A chuva no Recife** |
-| ![Chuvas avisadas e alarme falso por região](figuras/painel_justica.png) | ![Chuva por mês e por hora do dia](figuras/painel_chuva.png) |
+| [![Chuvas avisadas e alarme falso por região](figuras/painel_justica.png)](https://chuva-recife.onrender.com/#justica) | [![Chuva por mês e por hora do dia](figuras/painel_chuva.png)](https://chuva-recife.onrender.com/#chuva) |
 
 | Tela | O que você pode fazer |
 |---|---|
-| A chuva | Filtrar por ano e trocar a medida |
-| Tipos de tempo | Trocar o algoritmo e mudar o k de 2 a 20 |
-| Modelos | Trocar o modelo, a época do ano e o limiar, e ver o que acontece com os alarmes falsos |
-| Justiça | Comparar regiões, estações do ano e períodos do dia, com um limiar para todos ou um para cada grupo |
-| Testar a previsão | Mudar as medições, ver a nova chance de chuva, o que pesou nela e qual mudança viraria o alerta |
+| [A chuva](https://chuva-recife.onrender.com/#chuva) | Filtrar por ano e trocar a medida |
+| [Tipos de tempo](https://chuva-recife.onrender.com/#grupos) | Trocar o algoritmo e mudar o k de 2 a 20 |
+| [Modelos](https://chuva-recife.onrender.com/#modelos) | Trocar o modelo, a época do ano e o limiar, e ver o que acontece com os alarmes falsos |
+| [Justiça](https://chuva-recife.onrender.com/#justica) | Comparar regiões, estações do ano e períodos do dia, com um limiar para todos ou um para cada grupo |
+| [Testar a previsão](https://chuva-recife.onrender.com/#teste) | Mudar as medições, ver a nova chance de chuva, o que pesou nela e qual mudança viraria o alerta |
 
 ## Onde ver cada parte
 

@@ -5,7 +5,7 @@ services:
     runtime: python
     plan: free
     buildCommand: pip install -r painel/requirements.txt
-    startCommand: gunicorn app:server --chdir painel --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120
+    startCommand: gunicorn app:server --chdir painel --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 --keep-alive 120
     healthCheckPath: /
     envVars:
       - key: PYTHON_VERSION
