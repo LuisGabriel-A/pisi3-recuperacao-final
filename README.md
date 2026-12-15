@@ -2,16 +2,16 @@
 
 Trabalho individual da final de PISI3 (BSI, UFRPE, 2026.2), feito por **Luís Gabriel Araújo do Nascimento**.
 
-O trabalho usa dados de hora em hora de uma estação meteorológica do Recife para responder a duas perguntas:
+Eu usei dados de hora em hora de uma estação meteorológica do Recife para responder a duas perguntas:
 
 1. **Existem tipos de tempo parecidos, e algum deles concentra a chuva forte?** (clusterização)
 2. **Com o que se sabe agora, vai chover 5 mm ou mais nas próximas 3 horas?** (classificação)
 
 ## Principais resultados
 
-- **Um grupo concentra a chuva forte.** Noites úmidas, mais comuns de março a maio, são 21% das horas e reúnem 68% da chuva forte.
-- **O Random Forest foi melhor no geral.** A Regressão Logística avisa mais chuvas (82% contra 70%), mas com o dobro de alarmes falsos.
-- **Os modelos não são igualmente justos o ano todo.** Os dois avisam bem menos chuvas na estação seca. Um limiar para cada estação diminui essa diferença.
+- Eu encontrei seis tipos de tempo. Um deles, o das noites úmidas, tem 21% das horas e reúne 68% da chuva forte.
+- O Random Forest foi melhor no geral. A Regressão Logística avisa mais chuvas (82% contra 70%), mas com o dobro de alarmes falsos.
+- Os dois modelos avisam bem menos na estação seca. Quando eu usei um limiar para cada estação, essa diferença caiu.
 
 ## Onde ver cada parte
 
@@ -21,38 +21,38 @@ O trabalho usa dados de hora em hora de uma estação meteorológica do Recife p
 | 2. Clusterização | PCA, K-Means com k de 2 a 20, silhueta por cluster, HDBSCAN e análise dos grupos | [02_clusterizacao.ipynb](notebooks/02_clusterizacao.ipynb) |
 | 3. Classificação, SHAP e justiça | Regressão Logística e Random Forest, validação cruzada, SHAP global e local, desempenho por grupo | [03_classificacao.ipynb](notebooks/03_classificacao.ipynb) |
 
-Os notebooks já estão executados, então dá para ver os gráficos direto no GitHub. Depois de cada resultado há uma **Leitura**, que explica o que ele mostra.
+Eu já executei os notebooks, então você consegue ver os gráficos direto no GitHub. Depois dos resultados, eu escrevi uma **Leitura** que explica o que eles mostram.
 
 ## A base de dados
 
-Os dados são da estação automática **A301 (Recife)**, do [INMET](https://portal.inmet.gov.br/dadoshistoricos), de janeiro de 2018 a novembro de 2021. São 33.371 horas. Cada linha é uma hora.
+Eu usei os dados da estação automática **A301 (Recife)**, do [INMET](https://portal.inmet.gov.br/dadoshistoricos). Eles vão de janeiro de 2018 a novembro de 2021 e somam 33.371 horas. Cada linha é uma hora.
 
 | Grupo de variáveis | Unidade | Uso |
 |---|---|---|
-| Chuva | mm por hora | Descreve os grupos e define o que o modelo prevê |
+| Chuva | mm por hora | Descrição dos grupos e classificação |
 | Pressão | hPa | Clusterização e classificação |
 | Temperatura e ponto de orvalho | °C | Clusterização e classificação |
 | Umidade | % | Clusterização e classificação |
-| Vento (velocidade, direção e rajada) | m/s e graus | Não usado, porque falta em cerca de 35% das horas |
+| Vento (velocidade, direção e rajada) | m/s e graus | Tirei, porque falta em cerca de 35% das horas |
 
-Dois cuidados com os dados:
+Eu tomei dois cuidados com os dados:
 
-- O INMET registra as horas em UTC. Aqui elas foram convertidas para o horário do Recife (3 horas a menos).
-- A chuva forte (mais de 10 mm em uma hora) aparece em só 0,32% das horas. Por isso a acurácia não serve sozinha para avaliar os modelos.
+- O INMET registra as horas em UTC. Eu converti tudo para o horário do Recife, que tem 3 horas a menos.
+- A chuva forte (mais de 10 mm em uma hora) aparece em só 0,32% das horas. Por isso eu não avalio os modelos só pela acurácia.
 
-O arquivo limpo, [inmet_a301_recife_2018_2021.csv](dados/inmet_a301_recife_2018_2021.csv), veio do projeto em grupo da disciplina. As análises deste repositório foram refeitas para a final.
+O arquivo limpo, [inmet_a301_recife_2018_2021.csv](dados/inmet_a301_recife_2018_2021.csv), veio do projeto em grupo da disciplina. Eu refiz todas as análises para a final.
 
 ## Clusterização
 
-As 12 variáveis de pressão, temperatura, ponto de orvalho e umidade foram padronizadas e reduzidas a 3 componentes com PCA, que guardam 97,8% da informação. Só depois disso foi escolhido o número de grupos.
+Eu padronizei as 12 variáveis de pressão, temperatura, ponto de orvalho e umidade. Depois reduzi para 3 componentes com PCA, que guardam 97,8% da informação. Só então escolhi o número de grupos.
 
 ![Cotovelo e silhueta média para k de 2 a 20](figuras/escolha_do_k.png)
 
-O k = 6 está na região do cotovelo e tem a maior silhueta entre k = 5 e k = 20. O gráfico abaixo mostra o tamanho e a qualidade de cada cluster.
+Eu escolhi k = 6. Ele está na região do cotovelo e tem a maior silhueta entre k = 5 e k = 20. O próximo gráfico mostra o tamanho e a silhueta de cada grupo.
 
 ![Silhueta por cluster para k igual a 2, 4, 6 e 8](figuras/silhueta_por_cluster.png)
 
-Os dois algoritmos foram comparados. O K-Means agrupa todas as horas. O HDBSCAN achou 3 grupos e marcou 77% das horas como ruído, sinal de que o tempo muda aos poucos.
+Eu comparei dois algoritmos. O K-Means agrupa todas as horas. O HDBSCAN achou 3 grupos e marcou 77% das horas como ruído. Como eu queria descrever todas as horas, segui com o K-Means.
 
 ![Grupos do K-Means e do HDBSCAN](figuras/kmeans_hdbscan.png)
 
@@ -67,7 +67,7 @@ Os dois algoritmos foram comparados. O K-Means agrupa todas as horas. O HDBSCAN 
 
 ## Classificação
 
-Os dois modelos aprendem com 2018 a 2020 e são testados em 2021, um ano que eles nunca viram.
+Eu treinei os dois modelos com 2018 a 2020 e testei em 2021, um ano que eles nunca viram.
 
 | No teste (2021) | Regressão Logística | Random Forest |
 |---|---|---|
@@ -76,25 +76,25 @@ Os dois modelos aprendem com 2018 a 2020 e são testados em 2021, um ano que ele
 | Precisão (alertas que estavam certos) | 13% | **21%** |
 | PR-AUC no treino e na validação cruzada | 0,24 e 0,24 | 0,31 e 0,24 |
 
-O Random Forest tem sinal de overfitting, porque vai melhor no treino do que na validação. A Regressão Logística não tem.
+Eu notei sinal de overfitting no Random Forest, porque ele vai melhor no treino do que na validação. A Regressão Logística ficou igual nas duas etapas.
 
 ### SHAP: o que pesa na previsão
 
 ![Participação de cada variável na previsão dos dois modelos](figuras/shap_comparacao.png)
 
-O Random Forest se apoia na chuva das últimas horas. A Regressão Logística se apoia na umidade e no ponto de orvalho. O notebook também explica duas previsões específicas, uma chuva avisada e uma perdida.
+O Random Forest olha mais para a chuva das últimas horas. A Regressão Logística olha mais para a umidade e o ponto de orvalho. No notebook, eu também explico uma chuva que os modelos avisaram e uma que eles perderam.
 
-### Justiça: o modelo funciona igual para todos os grupos?
+### Justiça: o modelo avisa igual em todas as épocas?
 
 ![Recall por estação do ano e por período do dia](figuras/justica_recall.png)
 
-A base não tem dados de pessoas, então os grupos são a estação do ano e o período do dia. As linhas pretas mostram a margem de erro de 95%. Com um limiar para cada estação, a distância entre a chuvosa e a seca cai de 34 para 6 pontos na Regressão Logística e de 31 para 13 no Random Forest, com mais alarmes falsos na seca.
+A base não tem dados de pessoas, então eu comparei as estações do ano e os períodos do dia. As linhas pretas mostram a margem de erro de 95%. Quando eu usei um limiar para cada estação, a distância entre a chuvosa e a seca caiu de 34 para 6 pontos na Regressão Logística e de 31 para 13 no Random Forest. O preço foi ter mais alarmes falsos na seca.
 
 ## Limitações
 
-- É uma única estação, que não representa todos os bairros do Recife.
-- A maioria dos alertas ainda é alarme falso. O modelo serve como estudo e não substitui um alerta oficial.
-- São poucos casos de chuva forte, então os números sobre ela têm margem de erro grande.
+- Eu usei uma estação só, e ela não representa todos os bairros do Recife.
+- Os modelos erram a maioria dos alertas. Você deve usar a previsão como apoio, e nunca no lugar de um aviso oficial.
+- A base tem só 107 horas de chuva forte, então eu leio essas porcentagens com cuidado.
 
 ## Organização do código
 
@@ -111,7 +111,7 @@ requirements.txt   bibliotecas e versões
 
 ## Como executar
 
-O trabalho foi feito com Python 3.12. No Windows:
+Eu usei o Python 3.12. No Windows, rode:
 
 ```powershell
 python -m venv .venv
@@ -122,4 +122,4 @@ jupyter notebook notebooks
 
 ## Artigo
 
-O texto completo está no [artigo do trabalho](https://docs.google.com/document/d/1a1lcAwiOFRxLpirj3x_f81OGIOIxEWxc2lwt1PJtedU/edit?usp=sharing).
+Você encontra o texto completo no [artigo do trabalho](https://docs.google.com/document/d/1a1lcAwiOFRxLpirj3x_f81OGIOIxEWxc2lwt1PJtedU/edit?usp=sharing).
