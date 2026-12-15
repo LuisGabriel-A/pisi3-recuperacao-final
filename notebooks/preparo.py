@@ -19,9 +19,9 @@ def carregar():
     return df.drop(columns="estacao")
 
 
-def montar_previsao():
-    """Devolve X (o que se sabe na hora t) e y (se chove 5 mm ou mais nas 3 horas seguintes)."""
-    d = carregar().set_index("datetime").asfreq("h")  # as horas que faltam viram linhas vazias
+def criar_variaveis(d):
+    """Recebe as horas de uma estação. Devolve X (o que se sabe na hora t) e y (se chove 5 mm ou mais nas 3 horas seguintes)."""
+    d = d.set_index("datetime").asfreq("h")  # as horas que faltam viram linhas vazias
     X = d[["pressao", "temp", "orvalho", "umidade", "chuva_mm"]].copy()
     X["chuva_3h"] = d.chuva_mm.rolling(3).sum()
     X["chuva_6h"] = d.chuva_mm.rolling(6).sum()
@@ -34,3 +34,21 @@ def montar_previsao():
     futuro = sum(d.chuva_mm.shift(-i) for i in (1, 2, 3))
     completo = X.notna().all(axis=1) & futuro.notna()
     return X[completo], (futuro[completo] >= LIMITE_MM).astype(int).rename("chuva_relevante")
+
+
+def montar_previsao():
+    """Dados de previsão do Recife."""
+    return criar_variaveis(carregar())
+
+
+def montar_capitais():
+    """Dados de previsão das 27 capitais, em ordem de tempo. Devolve X, y e o grupo (capital e região) de cada hora."""
+    d = pd.read_csv(ARQUIVO.parent / "inmet_capitais_2018_2021.csv.gz", parse_dates=["datetime"])
+    partes = []
+    for (capital, regiao), g in d.groupby(["capital", "regiao"]):
+        X, y = criar_variaveis(g)
+        # a pressão muda com a altitude, por isso vira a diferença para a média da própria estação (sem olhar 2021)
+        X["pressao"] -= X.pressao[X.index.year <= 2020].mean()
+        partes.append(X.assign(chuva_relevante=y, capital=capital, regiao=regiao))
+    t = pd.concat(partes).sort_index(kind="stable")
+    return t.drop(columns=["chuva_relevante", "capital", "regiao"]), t.chuva_relevante, t[["capital", "regiao"]]

@@ -2,16 +2,18 @@
 
 Trabalho individual da final de PISI3 (BSI, UFRPE, 2026.2), feito por **Luís Gabriel Araújo do Nascimento**.
 
-Eu usei dados de hora em hora de uma estação meteorológica do Recife para responder a duas perguntas:
+Eu usei dados de hora em hora de uma estação meteorológica do Recife para responder às duas primeiras perguntas. Para a terceira, usei também as outras capitais do Brasil.
 
 1. **Existem tipos de tempo parecidos, e algum deles concentra a chuva forte?** (clusterização)
 2. **Com o que se sabe agora, vai chover 5 mm ou mais nas próximas 3 horas?** (classificação)
+3. **Esse tipo de modelo avisa a chuva do mesmo jeito em todas as regiões?** (justiça)
 
 ## Principais resultados
 
 - Eu encontrei seis tipos de tempo. Um deles, o das noites úmidas, tem 21% das horas e reúne 68% da chuva forte.
 - O Random Forest foi melhor no geral. A Regressão Logística avisa mais chuvas (82% contra 70%), mas com o dobro de alarmes falsos.
-- Os dois modelos avisam bem menos na estação seca. Quando eu usei um limiar para cada estação, essa diferença caiu.
+- No Recife, os dois modelos avisam bem menos na estação seca. Quando eu usei um limiar para cada estação, essa diferença caiu.
+- No Brasil, o Random Forest avisa 66% das chuvas no Sul e só 41% no Centro-Oeste. Com um limiar para cada região, a diferença caiu de 25 para 9 pontos.
 
 ## Onde ver cada parte
 
@@ -20,10 +22,25 @@ Eu usei dados de hora em hora de uma estação meteorológica do Recife para res
 | 1. Análise exploratória | Dados faltantes, distribuição da chuva, padrões por mês e hora, correlações | [01_eda.ipynb](notebooks/01_eda.ipynb) |
 | 2. Clusterização | PCA, K-Means com k de 2 a 20, silhueta por cluster, HDBSCAN e análise dos grupos | [02_clusterizacao.ipynb](notebooks/02_clusterizacao.ipynb) |
 | 3. Classificação, SHAP e justiça | Regressão Logística e Random Forest, validação cruzada, SHAP global e local, desempenho por grupo | [03_classificacao.ipynb](notebooks/03_classificacao.ipynb) |
+| 4. Justiça por região | Os mesmos dois algoritmos treinados com as 27 capitais e comparados nas 5 regiões do Brasil | [04_justica_regioes.ipynb](notebooks/04_justica_regioes.ipynb) |
 
 Eu já executei os notebooks, então você consegue ver os gráficos direto no GitHub. Depois dos resultados, eu escrevi uma **Leitura** que explica o que eles mostram.
 
+### Dois treinos diferentes
+
+Os notebooks 03 e 04 usam os mesmos algoritmos e a mesma pergunta de previsão, mas são modelos separados:
+
+| | Notebook 03 | Notebook 04 |
+|---|---|---|
+| Aprende com | Só o Recife, de 2018 a 2020 | As 27 capitais juntas, de 2018 a 2020 |
+| É testado em | Recife, 2021 | Capitais com dados em 2021 (17 das 27) |
+| Compara | Estação chuvosa e seca, e períodos do dia | Norte, Nordeste, Centro-Oeste, Sudeste e Sul |
+
+Eu não testei o modelo do Recife no resto do Brasil, porque ele nunca viu o clima dos outros lugares. No notebook 04, eu treinei de novo com todas as capitais e só depois comparei as regiões.
+
 ## A base de dados
+
+### Recife (notebooks 01, 02 e 03)
 
 Eu usei os dados da estação automática **A301 (Recife)**, do [INMET](https://portal.inmet.gov.br/dadoshistoricos). Eles vão de janeiro de 2018 a novembro de 2021 e somam 33.371 horas. Cada linha é uma hora.
 
@@ -41,6 +58,12 @@ Eu tomei dois cuidados com os dados:
 - A chuva forte (mais de 10 mm em uma hora) aparece em só 0,32% das horas. Por isso eu não avalio os modelos só pela acurácia.
 
 O arquivo limpo, [inmet_a301_recife_2018_2021.csv](dados/inmet_a301_recife_2018_2021.csv), veio do projeto em grupo da disciplina. Eu refiz todas as análises para a final.
+
+### Capitais (notebook 04)
+
+Os dados de 2018 a 2021 vieram direto do INMET, com uma estação automática em cada capital. São 770 mil horas. Uma estação só entra em um ano se mediu tudo em pelo menos metade das horas, por isso 10 capitais ficaram fora do teste de 2021. Também tirei valores impossíveis, como a hora em que o sensor de Belém marcou -5 °C.
+
+O arquivo pronto é [inmet_capitais_2018_2021.csv.gz](dados/inmet_capitais_2018_2021.csv.gz), e o programa que monta ele é [preparar_capitais.py](dados/preparar_capitais.py).
 
 ## Clusterização
 
@@ -84,26 +107,34 @@ Eu notei sinal de overfitting no Random Forest, porque ele vai melhor no treino 
 
 O Random Forest olha mais para a chuva das últimas horas. A Regressão Logística olha mais para a umidade e o ponto de orvalho. No notebook, eu também explico uma chuva que os modelos avisaram e uma que eles perderam.
 
-### Justiça: o modelo avisa igual em todas as épocas?
+### Justiça no Recife: o modelo avisa igual em todas as épocas?
 
 ![Recall por estação do ano e por período do dia](figuras/justica_recall.png)
 
 A base não tem dados de pessoas, então eu comparei as estações do ano e os períodos do dia. As linhas pretas mostram a margem de erro de 95%. Quando eu usei um limiar para cada estação, a distância entre a chuvosa e a seca caiu de 34 para 6 pontos na Regressão Logística e de 31 para 13 no Random Forest. O preço foi ter mais alarmes falsos na seca.
 
+### Justiça no Brasil: o modelo avisa igual em todas as regiões?
+
+![Recall e alarme falso por região do Brasil](figuras/justica_regioes.png)
+
+Não avisa. O Centro-Oeste recebe menos avisos, e o Norte recebe mais alarmes falsos. Com um limiar para cada região, o Random Forest passou a avisar entre 54% e 63% das chuvas em todas elas. O preço foi dobrar os alarmes falsos no Centro-Oeste, de 5% para 10%.
+
 ## Limitações
 
-- Eu usei uma estação só, e ela não representa todos os bairros do Recife.
+- Eu usei uma estação só por cidade, e ela não representa todos os bairros nem a região inteira.
+- No Norte, só 3 das 7 capitais tinham dados para o teste de 2021.
 - Os modelos erram a maioria dos alertas. Você deve usar a previsão como apoio, e nunca no lugar de um aviso oficial.
 - A base tem só 107 horas de chuva forte, então eu leio essas porcentagens com cuidado.
 
 ## Organização do código
 
 ```
-dados/             base do INMET já limpa
+dados/             bases do INMET e o programa que junta as capitais
 notebooks/
   01_eda.ipynb                análise exploratória
   02_clusterizacao.ipynb      PCA, K-Means e HDBSCAN
   03_classificacao.ipynb      modelos, SHAP e justiça
+  04_justica_regioes.ipynb    comparação entre as regiões do Brasil
   preparo.py                  leitura dos dados e criação das variáveis
 figuras/           gráficos usados nesta página
 requirements.txt   bibliotecas e versões
