@@ -2,6 +2,8 @@
 
 Trabalho individual da final de PISI3 (BSI, UFRPE, 2026.2), feito por **Luís Gabriel Araújo do Nascimento**.
 
+**[Painel interativo](https://chuva-recife.onrender.com)** · **[Artigo](https://docs.google.com/document/d/1a1lcAwiOFRxLpirj3x_f81OGIOIxEWxc2lwt1PJtedU/edit?usp=sharing)** · **[Notebooks](#onde-ver-cada-parte)**
+
 Eu usei dados de hora em hora de uma estação meteorológica do Recife para responder às duas primeiras perguntas. Para a terceira, usei também as outras capitais do Brasil.
 
 1. **Existem tipos de tempo parecidos, e algum deles concentra a chuva forte?** (clusterização)
@@ -12,7 +14,8 @@ Eu usei dados de hora em hora de uma estação meteorológica do Recife para res
 
 - Eu encontrei seis tipos de tempo. Um deles, o das noites úmidas, tem 21% das horas e reúne 68% da chuva forte.
 - O Random Forest foi melhor no geral. A Regressão Logística avisa mais chuvas (82% contra 70%), mas com o dobro de alarmes falsos.
-- No Recife, os dois modelos avisam bem menos na estação seca. Quando eu usei um limiar para cada estação, essa diferença caiu.
+- Os modelos avisam bem quando já está chovendo. Se não choveu nas últimas 3 horas, o Random Forest avisa só 10% das chuvas e a Regressão Logística 43%.
+- No Recife, o Random Forest avisa 76% das chuvas na época chuvosa e 45% na seca. Com um limiar para cada época, essa diferença caiu de 31 para 13 pontos. O limiar é a chance de chuva a partir da qual o alerta toca.
 - No Brasil, o Random Forest avisa 66% das chuvas no Sul e só 41% no Centro-Oeste. Com um limiar para cada região, a diferença caiu de 25 para 9 pontos.
 
 ## Painel interativo
@@ -25,9 +28,9 @@ Eu montei um painel em Dash com os resultados. Nele, você muda os filtros, esco
 
 | Tipos de tempo | Modelos |
 |---|---|
-| [![Grupos do K-Means e silhueta de cada grupo](figuras/painel_grupos.png)](https://chuva-recife.onrender.com/#grupos) | [![Chuvas avisadas, alarmes falsos e SHAP global](figuras/painel_modelos.png)](https://chuva-recife.onrender.com/#modelos) |
+| [![Horas coloridas por grupo no plano do PCA](figuras/painel_grupos.png)](https://chuva-recife.onrender.com/#grupos) | [![Curva de chuvas avisadas e alertas certos](figuras/painel_modelos.png)](https://chuva-recife.onrender.com/#modelos) |
 | **Justiça** | **A chuva no Recife** |
-| [![Chuvas avisadas e alarme falso por região](figuras/painel_justica.png)](https://chuva-recife.onrender.com/#justica) | [![Chuva por mês e por hora do dia](figuras/painel_chuva.png)](https://chuva-recife.onrender.com/#chuva) |
+| [![Chuvas avisadas em cada região](figuras/painel_justica.png)](https://chuva-recife.onrender.com/#justica) | [![Chuva por mês](figuras/painel_chuva.png)](https://chuva-recife.onrender.com/#chuva) |
 
 | Tela | O que você pode fazer |
 |---|---|
@@ -64,7 +67,7 @@ Eu não testei o modelo do Recife no resto do Brasil, porque ele nunca viu o cli
 
 ### Recife (notebooks 01, 02 e 03)
 
-Eu usei os dados da estação automática **A301 (Recife)**, do [INMET](https://portal.inmet.gov.br/dadoshistoricos). Eles vão de janeiro de 2018 a novembro de 2021 e somam 33.371 horas. Cada linha é uma hora.
+Eu usei os dados da estação automática **A301 (Recife)**, do [INMET](https://portal.inmet.gov.br/dadoshistoricos). Eles vão de janeiro de 2018 a novembro de 2021 e somam 33.371 horas, e 33.179 têm todas as medições. Cada linha é uma hora. O [dicionário de dados](dados/README.md) explica cada coluna.
 
 | Grupo de variáveis | Unidade | Uso |
 |---|---|---|
@@ -72,12 +75,13 @@ Eu usei os dados da estação automática **A301 (Recife)**, do [INMET](https://
 | Pressão | hPa | Clusterização e classificação |
 | Temperatura e ponto de orvalho | °C | Clusterização e classificação |
 | Umidade | % | Clusterização e classificação |
+| Mês e hora do dia | | Classificação |
 | Vento (velocidade, direção e rajada) | m/s e graus | Tirei, porque falta em cerca de 35% das horas |
 
 Eu tomei dois cuidados com os dados:
 
 - O INMET registra as horas em UTC. Eu converti tudo para o horário do Recife, que tem 3 horas a menos.
-- A chuva forte (mais de 10 mm em uma hora) aparece em só 0,32% das horas. Por isso eu não avalio os modelos só pela acurácia.
+- A chuva que os modelos tentam prever (5 mm ou mais em 3 horas) acontece em só 3,3% das horas do treino e 4,9% do teste. Por isso eu não avalio os modelos só pela acurácia. Ela é diferente da chuva forte, que é mais de 10 mm em uma hora e aparece em 0,32% das horas.
 
 O arquivo limpo, [inmet_a301_recife_2018_2021.csv](dados/inmet_a301_recife_2018_2021.csv), veio do projeto em grupo da disciplina. Eu refiz todas as análises para a final.
 
@@ -85,19 +89,31 @@ O arquivo limpo, [inmet_a301_recife_2018_2021.csv](dados/inmet_a301_recife_2018_
 
 Os dados de 2018 a 2021 vieram direto do INMET, com uma estação automática em cada capital. São 770 mil horas. Uma estação só entra em um ano se mediu tudo em pelo menos metade das horas, por isso 10 capitais ficaram fora do teste de 2021. Também tirei valores impossíveis, como a hora em que o sensor de Belém marcou -5 °C.
 
-O arquivo pronto é [inmet_capitais_2018_2021.csv.gz](dados/inmet_capitais_2018_2021.csv.gz), e o programa que monta ele é [preparar_capitais.py](dados/preparar_capitais.py).
+O arquivo pronto é [inmet_capitais_2018_2021.csv.gz](dados/inmet_capitais_2018_2021.csv.gz), e o programa que monta esse arquivo é [preparar_capitais.py](dados/preparar_capitais.py).
+
+## Análise exploratória
+
+![Chuva média por mês e por hora do dia](figuras/chuva_por_mes_e_hora.png)
+
+- Chove mais de abril a agosto, e mais de madrugada do que à tarde.
+- Nas horas com chuva, a umidade mediana sobe de 75% para 91%, e a temperatura cai de 26,2 °C para 23,8 °C.
+- Não chove em 86,3% das horas.
+
+![Correlação entre as variáveis](figuras/correlacao.png)
+
+A umidade e a temperatura andam em sentidos opostos (-0,87). Como as variáveis repetem informação, faz sentido reduzir a dimensão antes de agrupar.
 
 ## Clusterização
 
-Eu padronizei as 12 variáveis de pressão, temperatura, ponto de orvalho e umidade. Depois reduzi para 3 componentes com PCA, que guardam 97,8% da informação. Só então escolhi o número de grupos.
+Eu padronizei as 12 variáveis de pressão, temperatura, ponto de orvalho e umidade. Depois reduzi para 3 componentes com PCA, que guardam 97,8% da variação dos dados. Só então escolhi o número de grupos.
 
 ![Cotovelo e silhueta média para k de 2 a 20](figuras/escolha_do_k.png)
 
-Eu escolhi k = 6. Ele está na região do cotovelo e tem a maior silhueta entre k = 5 e k = 20. O próximo gráfico mostra o tamanho e a silhueta de cada grupo.
+Eu escolhi k = 6. Com 2, 3 ou 4 grupos a silhueta é maior, mas são poucos grupos para descrever o tempo. De k = 5 em diante, a maior é a de k = 6 (0,27), que também está na região do cotovelo. O valor é baixo porque o tempo muda aos poucos e os grupos se misturam. Por isso eu uso os grupos para descrever o tempo, e não como uma divisão fixa. O próximo gráfico mostra o tamanho e a silhueta de cada grupo.
 
 ![Silhueta por cluster para k igual a 2, 4, 6 e 8](figuras/silhueta_por_cluster.png)
 
-Eu comparei dois algoritmos. O K-Means agrupa todas as horas. O HDBSCAN achou 3 grupos e marcou 77% das horas como ruído. Como eu queria descrever todas as horas, segui com o K-Means.
+Eu comparei dois algoritmos. O K-Means agrupa todas as horas. O HDBSCAN achou 3 grupos e marcou 77% das horas como ruído. Com o mesmo número de grupos e nas mesmas horas, os dois têm silhueta parecida (0,44 no HDBSCAN e 0,46 no K-Means). Como eu queria descrever todas as horas, segui com o K-Means.
 
 ![Grupos do K-Means e do HDBSCAN](figuras/kmeans_hdbscan.png)
 
@@ -112,46 +128,68 @@ Eu comparei dois algoritmos. O K-Means agrupa todas as horas. O HDBSCAN achou 3 
 
 ## Classificação
 
-Eu treinei os dois modelos com 2018 a 2020 e testei em 2021, um ano que eles nunca viram.
+Eu treinei os dois modelos com 2018 a 2020 e testei em 2021, um ano que eles nunca viram. A base do Recife vai até 12 de novembro de 2021, então o teste não tem o fim do ano. Na Regressão Logística, eu padronizei as variáveis. Também testei os dois com e sem balanceamento, e sem balanceamento foi um pouco melhor.
 
-| No teste (2021) | Regressão Logística | Random Forest |
-|---|---|---|
-| PR-AUC (qualidade geral para classe rara) | 0,35 | **0,38** |
-| Recall (chuvas que foram avisadas) | **82%** | 70% |
-| Precisão (alertas que estavam certos) | 13% | **21%** |
-| PR-AUC no treino e na validação cruzada | 0,24 e 0,24 | 0,31 e 0,24 |
+| No teste (2021) | Regressão Logística | Random Forest | Regra simples | Regra calibrada |
+|---|---|---|---|---|
+| PR-AUC (qualidade geral para classe rara) | 0,35 | **0,38** | 0,31 | 0,31 |
+| Recall (chuvas que foram avisadas) | **82%** | 70% | 39% | 62% |
+| Precisão (alertas que estavam certos) | 13% | 21% | **41%** | 22% |
+| F2 (dá mais peso a não perder chuva) | 0,39 | **0,47** | 0,40 | 0,45 |
+| PR-AUC no treino | 0,24 | 0,31 | | |
+| PR-AUC na validação cruzada | 0,24 | 0,24 | | |
+
+As regras não usam modelo. A simples avisa quando já choveu 5 mm ou mais nas últimas 3 horas. A calibrada usa 1,2 mm, o valor com maior F2 na validação. O Random Forest ficou na frente das duas, mas por pouco no F2. A Regressão Logística perdeu para a regra calibrada no F2.
+
+Os dois modelos foram melhores no teste do que na validação. Acho que é porque 2021 teve mais chuva desse tipo.
 
 Eu notei sinal de overfitting no Random Forest, porque ele vai melhor no treino do que na validação. A Regressão Logística ficou igual nas duas etapas.
+
+### O modelo avisa antes de a chuva começar?
+
+Aqui, "chuva avisada" é uma hora antes de chuva relevante em que o alerta tocou.
+
+| O que tinha chovido nas 3 horas anteriores | Horas no teste | Regressão Logística | Random Forest |
+|---|---|---|---|
+| Nada | 81 | 43% | 10% |
+| Menos de 5 mm | 134 | 87% | 78% |
+| 5 mm ou mais | 139 | 99% | 99% |
+
+Esse é o maior limite do trabalho. O Random Forest ajuda mais a saber se a chuva vai continuar ou aumentar do que a saber quando ela vai começar.
 
 ### SHAP: o que pesa na previsão
 
 ![Participação de cada variável na previsão dos dois modelos](figuras/shap_comparacao.png)
 
-O Random Forest olha mais para a chuva das últimas horas. A Regressão Logística olha mais para a umidade e o ponto de orvalho. No notebook, eu também explico uma chuva que os modelos avisaram e uma que eles perderam.
+O gráfico usa escalas diferentes para cada modelo, então ele mostra mais a ordem do que o tamanho. Para comparar com a mesma régua, eu embaralhei cada grupo de medições e vi quanto a PR-AUC caía. A chuva recente foi a que mais pesou nos dois. O Random Forest depende quase só dela, e a Regressão Logística também usa bastante a umidade e o ponto de orvalho. No notebook, eu também explico uma chuva que os modelos avisaram e uma que eles perderam.
 
 ### Justiça no Recife: o modelo avisa igual em todas as épocas?
 
 ![Recall por estação do ano e por período do dia](figuras/justica_recall.png)
 
-A base não tem dados de pessoas, então eu comparei as estações do ano e os períodos do dia. As linhas pretas mostram a margem de erro de 95%. Quando eu usei um limiar para cada estação, a distância entre a chuvosa e a seca caiu de 34 para 6 pontos na Regressão Logística e de 31 para 13 no Random Forest. O preço foi ter mais alarmes falsos na seca.
+A base não tem dados de pessoas, então eu comparei as estações do ano e os períodos do dia. As linhas pretas mostram a margem de erro de 95%. Quando eu usei um limiar para cada estação, a distância entre a chuvosa e a seca caiu de 34 para 6 pontos na Regressão Logística e de 31 para 13 no Random Forest. Em troca, os alarmes falsos na seca subiram de 11% para 28% na Regressão Logística e de 7% para 12% no Random Forest. Na seca, menos chuvas vêm depois de horas em que já estava chovendo (59% contra 81%), e isso ajuda a explicar a diferença.
 
 ### Justiça no Brasil: o modelo avisa igual em todas as regiões?
 
 ![Recall e alarme falso por região do Brasil](figuras/justica_regioes.png)
 
-Não avisa. O Centro-Oeste recebe menos avisos, e o Norte recebe mais alarmes falsos. Com um limiar para cada região, o Random Forest passou a avisar entre 54% e 63% das chuvas em todas elas. O preço foi dobrar os alarmes falsos no Centro-Oeste, de 5% para 10%.
+Não avisa. O Centro-Oeste é a região com menos avisos. Quando já estava chovendo, o Random Forest avisa entre 83% e 87% das chuvas em todas as regiões. Só que, no Centro-Oeste, 55% das chuvas vêm sem chuva nas 3 horas anteriores, e aí ele quase não avisa.
+
+As capitais também são diferentes dentro da mesma região. Cuiabá tem o menor recall (18%), e o alarme falso do Norte vem de Belém (25%, contra 9% em Manaus e 5% em Palmas).
+
+Com um limiar para cada região, o Random Forest passou a avisar entre 54% e 63% das chuvas em todas elas, e os alarmes falsos no Centro-Oeste subiram de 5% para 10%. Entre as capitais, a distância quase não mudou, de 54 para 51 pontos.
 
 ## Limitações
 
 - Eu usei uma estação só por cidade, e ela não representa todos os bairros nem a região inteira.
-- No Norte, só 3 das 7 capitais tinham dados para o teste de 2021.
+- No Norte, só 3 das 7 capitais tinham dados para o teste de 2021. Com 2 a 4 capitais por região, eu não posso dizer que o resultado vale para a região inteira.
 - Os modelos erram a maioria dos alertas. Você deve usar a previsão como apoio, e nunca no lugar de um aviso oficial.
 - A base tem só 107 horas de chuva forte, então eu leio essas porcentagens com cuidado.
 
 ## Organização do código
 
 ```
-dados/             bases do INMET e o programa que junta as capitais
+dados/             bases do INMET, dicionário de dados e o programa que junta as capitais
 notebooks/
   01_eda.ipynb                análise exploratória
   02_clusterizacao.ipynb      PCA, K-Means e HDBSCAN

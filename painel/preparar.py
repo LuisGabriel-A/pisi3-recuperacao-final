@@ -15,7 +15,7 @@ from sklearn.cluster import HDBSCAN, KMeans
 from sklearn.decomposition import PCA
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import precision_recall_curve, silhouette_samples, silhouette_score
+from sklearn.metrics import average_precision_score, precision_recall_curve, silhouette_samples, silhouette_score
 from sklearn.model_selection import TimeSeriesSplit
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
@@ -33,10 +33,7 @@ def salvar(tabela, nome):
 
 def clusterizacao():
     """Mesmos passos do notebook 02: padronizar, PCA com 3 componentes, K-Means de 2 a 20 e HDBSCAN."""
-    variaveis = [f"{v}{s}" for v in ["pressao", "temp", "orvalho", "umidade"] for s in ["", "_max", "_min"]]
-    ordem = ["pressao", "pressao_max", "pressao_min", "temp", "temp_max", "temp_min", "orvalho", "orvalho_max", "orvalho_min",
-             "umidade", "umidade_max", "umidade_min"]
-    assert sorted(variaveis) == sorted(ordem)
+    ordem = [f"{v}{s}" for v in ["pressao", "temp", "orvalho", "umidade"] for s in ["", "_max", "_min"]]
     d = carregar().dropna(subset=ordem + ["chuva_mm"]).reset_index(drop=True)
     Z = PCA(3).fit_transform(StandardScaler().fit_transform(d[ordem]))
     amostra = np.random.default_rng(SEMENTE).choice(len(Z), AMOSTRA, replace=False)
@@ -88,16 +85,19 @@ def recife():
     modelos = {"Regressão Logística": logistica(),
                "Random Forest": RandomForestClassifier(300, max_depth=12, min_samples_leaf=100, random_state=SEMENTE, n_jobs=-1)}
     rodadas = list(TimeSeriesSplit(5, gap=6).split(X[tr]))
-    teste, limiares, real = X[te].assign(real=y[te]), {}, y[tr].to_numpy()
+    teste, limiares, metricas, real = X[te].assign(real=y[te]), {}, {}, y[tr].to_numpy()
     for nome, m in modelos.items():
         fora = validar(m, X[tr], y[tr], rodadas)
         ok = ~np.isnan(fora)
         lim = limiar_f2(real[ok], fora[ok])
         limiares[nome] = {"único": lim, **por_grupo(fora, real, estacao_do_ano(X[tr].index), lim)}
         teste[nome] = m.fit(X[tr], y[tr]).predict_proba(X[te])[:, 1]
+        metricas[nome] = {"treino": average_precision_score(y[tr], m.predict_proba(X[tr])[:, 1]), "teste": average_precision_score(y[te], teste[nome]),
+                          "validação": float(np.mean([average_precision_score(real[j], fora[j]) for _, j in rodadas]))}
+    (SAIDA / "metricas.json").write_text(json.dumps(metricas, ensure_ascii=False, indent=1), encoding="utf-8")
     modelos["Random Forest"].n_jobs = 1
     lr, rf = modelos.values()
-    joblib.dump({"modelos": modelos, "colunas": list(X.columns), "medias": X[tr].mean().to_dict()}, SAIDA / "modelos_recife.joblib", compress=3)
+    joblib.dump({"modelos": modelos, "colunas": list(X.columns)}, SAIDA / "modelos_recife.joblib", compress=3)
     salvar(teste.reset_index(), "teste_recife")
     # participação de cada variável na previsão, como no notebook 03
     amostra = X[te].sample(2000, random_state=SEMENTE).sort_index()
@@ -123,7 +123,7 @@ def capitais():
         lim = limiar_f2(real[ok], fora[ok])
         limiares[nome] = {"único": lim, **por_grupo(fora, real, grupo.regiao[tr].to_numpy(), lim)}
         teste[nome] = m.fit(X[tr], y[tr]).predict_proba(X[te])[:, 1].round(5)
-    salvar(teste, "teste_capitais")
+    salvar(teste.reset_index(), "teste_capitais")
     return limiares
 
 

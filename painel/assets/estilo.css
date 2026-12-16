@@ -62,6 +62,7 @@ figcaption span { font-size: 14px; color: var(--suave); }
 .alerta { display: inline-block; padding: 4px 12px; margin-top: 8px; font-size: 14px; }
 .alerta.sim { background: #da1e28; color: #fff; }
 .alerta.nao { background: var(--linha); }
+.aviso { grid-column: 1 / -1; border-left: 3px solid #da1e28; padding-left: 12px; font-size: 14px; }
 #contrafactual p { margin-bottom: 12px; }
 
 @media (max-width: 900px) {

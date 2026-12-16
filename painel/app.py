@@ -25,10 +25,11 @@ horas = ler("grupos", parse_dates=["datetime"])
 horas["ano"], horas["mes"], horas["hora"] = horas.datetime.dt.year, horas.datetime.dt.month, horas.datetime.dt.hour
 PONTOS = horas.sample(5000, random_state=42).index
 escolha, silhuetas, shap_global = ler("escolha_k"), ler("silhuetas"), ler("shap_global")
-recife, brasil = ler("teste_recife", parse_dates=["datetime"]), ler("teste_capitais")
+recife, brasil = ler("teste_recife", parse_dates=["datetime"]), ler("teste_capitais", parse_dates=["datetime"])
 recife["estacao"] = np.where(recife.datetime.dt.month.isin(range(4, 9)), "Chuvosa", "Seca")
 recife["periodo"] = pd.cut(recife.datetime.dt.hour, [-1, 5, 11, 17, 23], labels=["Madrugada", "Manhã", "Tarde", "Noite"]).astype(str)
 limiares = json.loads((PASTA / "limiares.json").read_text(encoding="utf-8"))
+metricas = json.loads((PASTA / "metricas.json").read_text(encoding="utf-8"))
 pacote = joblib.load(PASTA / "modelos_recife.joblib")
 MODELOS, COLUNAS = pacote["modelos"], pacote["colunas"]
 explica_rf = shap.TreeExplainer(MODELOS["Random Forest"])
@@ -42,6 +43,9 @@ REGIOES = ["Norte", "Nordeste", "Centro-Oeste", "Sudeste", "Sul"]
 NOMES = {"chuva_mm": "Chuva na última hora", "chuva_3h": "Chuva em 3h", "chuva_6h": "Chuva em 6h", "umidade": "Umidade",
          "orvalho": "Ponto de orvalho", "temp": "Temperatura", "pressao": "Pressão", "umidade_var_3h": "Mudança da umidade",
          "temp_var_3h": "Mudança da temperatura", "pressao_var_3h": "Mudança da pressão", "mês": "Mês", "hora do dia": "Hora do dia"}
+DESCRICAO = {1: "Noites frias e úmidas, de junho a setembro", 2: "Noites úmidas, mais comuns de março a maio", 3: "Fim da tarde e noite, de outubro a janeiro",
+             4: "Pressão alta e ar mais seco, de julho a setembro", 5: "Manhãs quentes e úmidas, de fevereiro a maio", 6: "Tardes quentes e secas, de outubro a março"}
+REGRAS = {"Regra simples": 5, "Regra calibrada": 1.2}  # chuva somada nas últimas 3 horas, em mm
 FAMILIA = {"hora_sen": "hora do dia", "hora_cos": "hora do dia", "mes_sen": "mês", "mes_cos": "mês"}
 
 
@@ -130,7 +134,8 @@ tela_modelos = pagina(
     faixa_numeros("numeros-modelos"),
     html.Div([grafico("modelo-curva", "Chuvas avisadas e alertas certos", "O ponto marca o limiar escolhido."),
               grafico("modelo-shap", "O que pesa na previsão (SHAP global)", "Participação de cada medição, nos dois modelos.")], className="dupla"),
-    html.H3("Comparação no teste, com o limiar de cada modelo"), html.Div(id="modelo-tabela"))
+    html.Div([html.H3("O modelo avisa antes de a chuva começar?"), html.P("Parte das chuvas avisadas, conforme o que já tinha chovido nas 3 horas anteriores.", className="leitura"), html.Div(id="modelo-faixas", className="numeros")], className="bloco"),
+    html.H3("Comparação em todo o teste de 2021, com o limiar de cada modelo"), html.Div(id="modelo-tabela"))
 
 # ---------- 4. justiça ----------
 COMPARA = {"regiao": "Regiões do Brasil", "estacao": "Estação do ano (Recife)", "periodo": "Período do dia (Recife)"}
@@ -140,7 +145,7 @@ tela_justica = pagina(
     html.Div([filtro("Comparar", opcoes("compara", COMPARA, "regiao")), filtro("Limiar", opcoes("tipo-limiar", {"único": "Um para todos", "grupo": "Um para cada grupo"}, "único"))], className="filtros"),
     faixa_numeros("numeros-justica"),
     html.P(id="justica-texto", className="leitura"),
-    html.Div([grafico("justica-recall", "Chuvas avisadas", "Das chuvas relevantes, quantas tiveram alerta."), grafico("justica-falso", "Alarme falso", "Horas sem chuva relevante em que o alerta tocou.")], className="dupla"),
+    html.Div([grafico("justica-recall", "Chuvas avisadas", "Das chuvas relevantes, quantas tiveram alerta. A linha preta é a margem de erro de 95%."), grafico("justica-falso", "Alarme falso", "Horas sem chuva relevante em que o alerta tocou.")], className="dupla"),
     html.Div([html.Div(filtro("Região", dcc.Dropdown(["Todas"] + REGIOES, "Todas", id="regiao", clearable=False), "estreito"), className="filtros"),
               grafico("justica-capitais", "Chuvas avisadas em cada capital", "Só as capitais com dados em 2021.")], id="bloco-capitais", className="bloco"))
 
@@ -197,7 +202,7 @@ tela_teste = pagina(
         html.Div([html.Div(id="previsao", className="cartoes", **{"aria-live": "polite"}),
                   filtro("Explicar", opcoes("explicar", list(MODELOS), "Random Forest")),
                   grafico("shap-local", "O que pesou nesta previsão (SHAP local)", "Laranja aumenta o risco e azul diminui."),
-                  html.Div([html.H3("O que mudaria o alerta?"), html.P("Menor mudança em uma medição só, sem mexer nas outras.", className="leitura"), html.Div(id="contrafactual")], className="bloco")],
+                  html.Div([html.H3("O que mudaria o alerta?"), html.P("Menor mudança em uma medição só. O ponto de orvalho é recalculado quando a temperatura ou a umidade mudam.", className="leitura"), html.Div(id="contrafactual")], className="bloco")],
                  className="resultado")], className="teste"))
 
 # ---------- aplicação ----------
@@ -210,7 +215,8 @@ ABAS = {"chuva": ("A chuva", tela_chuva), "grupos": ("Tipos de tempo", tela_grup
 app.layout = html.Div([
     html.Header([html.H1("Previsão de chuva no Recife"),
                  html.P(["Luís Gabriel Araújo do Nascimento, final de PISI3, UFRPE 2026.2. ",
-                         html.A("Código no GitHub", href="https://github.com/LuisGabriel-A/pisi3-recuperacao-final", target="_blank", rel="noopener")])], className="topo"),
+                         html.A("Artigo", href="https://docs.google.com/document/d/1a1lcAwiOFRxLpirj3x_f81OGIOIxEWxc2lwt1PJtedU/edit?usp=sharing", target="_blank", rel="noopener"), " e ",
+                         html.A("código no GitHub", href="https://github.com/LuisGabriel-A/pisi3-recuperacao-final", target="_blank", rel="noopener")])], className="topo"),
     dcc.Location(id="endereco"),
     dcc.Tabs([dcc.Tab(tela, label=nome, value=id_, className="aba", selected_className="aba-ativa") for id_, (nome, tela) in ABAS.items()],
              value="chuva", id="abas", className="abas", mobile_breakpoint=0),
@@ -291,7 +297,7 @@ def ver_grupos(algoritmo, k):
         sil.add_vline(x=s.silhueta.mean(), line=dict(color=TINTA, dash="dash", width=1))
         arrumar(sil, 430, False, xaxis=dict(title="silhueta", range=[-.36, .75]), yaxis_visible=False)
     else:
-        sil.add_annotation(text="O HDBSCAN não usa k.<br>Sem o ruído, a silhueta dele é 0,44.<br>O K-Means faz 0,29 nessas mesmas horas.", showarrow=False, font_size=15, xref="paper", yref="paper", x=.5, y=.5)
+        sil.add_annotation(text="O HDBSCAN não usa k.<br>Sem o ruído, a silhueta dele é 0,44.<br>Nessas mesmas horas, um K-Means<br>com 3 grupos faz 0,46.", showarrow=False, font_size=15, xref="paper", yref="paper", x=.5, y=.5)
         arrumar(sil, 430, False, xaxis_visible=False, yaxis_visible=False)
 
     esc = make_subplots(1, 2, horizontal_spacing=.1)
@@ -307,7 +313,8 @@ def ver_grupos(algoritmo, k):
     g = horas.groupby(rotulo)
     forte = g.chuva_mm.agg(lambda s: (s > 10).sum())
     maior, parte = forte[forte.index > 0].idxmax(), g.size() / len(horas)
-    t = pd.DataFrame({"Grupo": [nomes.get(i, "Ruído") for i in forte.index], "Horas": [pct(v, 1) for v in parte], "Temperatura": [num(v, 1) + " °C" for v in g.temp.mean()],
+    descricao = {"Como é": [DESCRICAO[i] for i in forte.index]} if kmeans and k == 6 else {}
+    t = pd.DataFrame({"Grupo": [nomes.get(i, "Ruído") for i in forte.index], **descricao, "Horas": [pct(v, 1) for v in parte], "Temperatura": [num(v, 1) + " °C" for v in g.temp.mean()],
                       "Umidade": [num(v) + "%" for v in g.umidade.mean()], "Orvalho": [num(v, 1) + " °C" for v in g.orvalho.mean()], "Pressão": [num(v, 1).replace(".", "") + " hPa" for v in g.pressao.mean()],
                       "Horas com chuva": [pct(v, 1) for v in g.chuva_mm.agg(lambda s: (s > 0).mean())], "Parte da chuva forte": [pct(v) for v in forte / forte.sum()]})
     segundo = (num(escolha.loc[escolha.k == k, "silhueta"].iloc[0], 2), "silhueta média") if kmeans else (pct(parte[0]), "das horas viram ruído")
@@ -320,7 +327,7 @@ def limiar_do_modelo(modelo):
     return round(limiares["Recife"][modelo]["único"] * 100, 1)
 
 
-@app.callback(Output("limiar-texto", "children"), Output("numeros-modelos", "children"), Output("modelo-curva", "figure"), Output("modelo-tabela", "children"),
+@app.callback(Output("limiar-texto", "children"), Output("numeros-modelos", "children"), Output("modelo-curva", "figure"), Output("modelo-faixas", "children"), Output("modelo-tabela", "children"),
               Input("modelo", "value"), Input("epoca", "value"), Input("limiar", "value"))
 def ver_modelo(modelo, epoca, limiar):
     d = recife if epoca == "Todas" else recife[recife.estacao == epoca]
@@ -339,13 +346,18 @@ def ver_modelo(modelo, epoca, limiar):
         fig.add_scatter(x=[a[real].mean() * 100], y=[real[a].mean() * 100], mode="markers", showlegend=False, marker=dict(size=14, color=COR[modelo], line=dict(color="white", width=2)), hoverinfo="skip")
     arrumar(fig, 400, xaxis=dict(title="% das chuvas avisadas (recall)", range=[0, 101]), yaxis=dict(title="% dos alertas certos (precisão)", range=[0, 101]))
     linhas, r = [], recife.real == 1
-    for n in [*MODELOS, "Regra simples"]:
-        al = recife.chuva_3h >= 5 if n == "Regra simples" else recife[n] >= limiares["Recife"][n]["único"]
+    for n in [*MODELOS, *REGRAS]:
+        al = recife.chuva_3h.round(1) >= REGRAS[n] if n in REGRAS else recife[n] >= limiares["Recife"][n]["único"]
         rec, pre = al[r].mean(), r[al].mean()
-        linhas.append({"Modelo": n, "Chuvas avisadas": pct(rec, 1), "Alertas certos": pct(pre, 1), "F2": num(5 * pre * rec / (4 * pre + rec), 2), "Alarmes falsos": num((al & ~r).sum()), "Acurácia": pct((al == r).mean(), 1)})
+        auc = {f"PR-AUC {e}": num(metricas[n][e], 2) if n in metricas else "" for e in ("treino", "validação", "teste")}
+        linhas.append({"Modelo": n, **auc, "Chuvas avisadas": pct(rec, 1), "Alertas certos": pct(pre, 1), "F2": num(5 * pre * rec / (4 * pre + rec), 2), "Alarmes falsos": num((al & ~r).sum()), "Acurácia": pct((al == r).mean(), 1)})
     texto = f"O limiar é a chance de chuva a partir da qual o alerta toca. Na validação, eu escolhi {num(exato * 100, 1)}% para este modelo. Se você baixar, ele avisa mais chuvas e erra mais alertas."
-    nota = "A regra simples avisa quando já choveu 5 mm ou mais nas últimas 3 horas. Ela tem a maior acurácia e mesmo assim perde 6 em cada 10 chuvas."
-    return texto, numeros(resumo), fig, [tabela(pd.DataFrame(linhas)), html.P(nota, className="leitura nota")]
+    nota = ("As regras não usam modelo. A simples avisa quando já choveu 5 mm ou mais nas últimas 3 horas. A calibrada usa 1,2 mm, o valor com maior F2 na validação. "
+            "A regra simples tem a maior acurácia e mesmo assim perde 6 em cada 10 chuvas. No Random Forest, a PR-AUC cai do treino para a validação, sinal de overfitting.")
+    antes = d.chuva_3h.to_numpy().round(1)
+    faixas = [("sem chuva nas 3 horas anteriores", antes == 0), ("com menos de 5 mm", (antes > 0) & (antes < 5)), ("com 5 mm ou mais", antes >= 5)]
+    faixas = [(pct(a[real & m].mean()) if (real & m).any() else "sem casos", f"{nome} ({num((real & m).sum())} horas)") for nome, m in faixas]
+    return texto, numeros(resumo), fig, numeros(faixas), [tabela(pd.DataFrame(linhas)), html.P(nota, className="leitura nota")]
 
 
 @app.callback(Output("modelo-shap", "figure"), Input("modelo", "value"))
@@ -353,6 +365,20 @@ def ver_shap(modelo):
     d = shap_global.sort_values(modelo)
     fig = go.Figure([go.Bar(y=[NOMES[v] for v in d.variavel], x=d[n], name=n, orientation="h", marker_color=COR[n], opacity=1 if n == modelo else .35, hovertemplate="%{y}<br>" + n + ": %{x:.1f}%<extra></extra>") for n in MODELOS])
     return arrumar(fig, 400, barmode="group", xaxis_title="% do SHAP total", yaxis_showgrid=False)
+
+
+def margem(d, alerta, alvo, coluna, grupos):
+    """Intervalo de 95%: sorteia dias inteiros mil vezes, como nos notebooks."""
+    dias = pd.factorize(d.datetime.dt.normalize())[0]
+    n = dias.max() + 1
+    rng = np.random.default_rng(42)
+    pesos = np.stack([np.bincount(rng.integers(0, n, n), minlength=n) for _ in range(1000)])
+    saida = []
+    for g in grupos:
+        m = ((d[coluna] == g) & (d.real == alvo)).to_numpy()
+        total, certos = np.bincount(dias[m], minlength=n), np.bincount(dias[m], alerta.to_numpy()[m], minlength=n)
+        saida.append(np.nanpercentile((pesos @ certos) / np.where((s := pesos @ total) > 0, s, np.nan) * 100, [2.5, 97.5]))
+    return np.array(saida)
 
 
 @app.callback(Output("numeros-justica", "children"), Output("justica-texto", "children"), Output("justica-recall", "figure"), Output("justica-falso", "figure"), Output("bloco-capitais", "style"),
@@ -365,10 +391,13 @@ def ver_justica(compara, tipo):
         lim = limiares[base][n]
         a = d[n] >= (d[compara].map(lim) if ajustado else lim["único"])
         r[n] = pd.DataFrame({"recall": a[d.real == 1].groupby(d[compara]).mean() * 100, "falso": a[d.real == 0].groupby(d[compara]).mean() * 100}).loc[grupos]
+        for col, alvo in (("recall", 1), ("falso", 0)):
+            r[n][[f"{col}_min", f"{col}_max"]] = margem(d, a, alvo, compara, grupos)
 
     def barras(col, teto):
-        fig = go.Figure([go.Bar(x=grupos, y=r[n][col], name=n, marker_color=COR[n], text=[num(v) + "%" for v in r[n][col]], textposition="outside", textfont_color=TINTA,
-                                hovertemplate="%{x}<br>" + n + ": %{y:.1f}%<extra></extra>") for n in MODELOS])
+        fig = go.Figure([go.Bar(x=grupos, y=r[n][col], name=n, marker_color=COR[n], text=[num(v) + "%" for v in r[n][col]], textposition="inside", insidetextanchor="start", textfont_color=TINTA, textangle=0,
+                                error_y=dict(array=r[n][f"{col}_max"] - r[n][col], arrayminus=r[n][col] - r[n][f"{col}_min"], color=TINTA, thickness=1, width=4),
+                                customdata=r[n][[f"{col}_min", f"{col}_max"]], hovertemplate="%{x}<br>" + n + ": %{y:.1f}%<br>margem de %{customdata[0]:.0f}% a %{customdata[1]:.0f}%<extra></extra>") for n in MODELOS])
         return arrumar(fig, 360, barmode="group", yaxis=dict(range=[0, teto], ticksuffix="%"))
     dif, rf = {n: num(np.ptp(r[n].recall)) + " pontos" for n in MODELOS}, r["Random Forest"].recall
     resumo = [(dif["Random Forest"], "de diferença entre os grupos no Random Forest"), (dif["Regressão Logística"], "de diferença na Regressão Logística"),
@@ -388,7 +417,7 @@ def ver_capitais(regiao, tipo):
     d = brasil[brasil.real == 1]
     d = d if regiao == "Todas" else d[d.regiao == regiao]
     t = pd.DataFrame({n: (d[n] >= (d.regiao.map(limiares["Brasil"][n]) if tipo == "grupo" else limiares["Brasil"][n]["único"])).groupby(d.capital).mean() * 100 for n in MODELOS}).sort_values("Random Forest")
-    fig = go.Figure([go.Scatter(x=t[n], y=t.index, mode="markers", name=n, marker=dict(size=12, color=COR[n]), hovertemplate="%{y}<br>" + n + ": %{x:.0f}%<extra></extra>") for n in MODELOS])
+    fig = go.Figure([go.Scatter(x=t[n], y=t.index, mode="markers", name=n, marker=dict(size=15 if n.startswith("Reg") else 9, color=COR[n]), hovertemplate="%{y}<br>" + n + ": %{x:.0f}%<extra></extra>") for n in MODELOS])
     return arrumar(fig, 110 + 26 * len(t), xaxis=dict(range=[0, 101], ticksuffix="%", showgrid=True, gridcolor="#ececec"))
 
 
@@ -411,7 +440,14 @@ def contrafactual(modelo, v):
     m, lim, linhas = MODELOS[modelo], limiares["Recife"][modelo]["único"], []
     agora = m.predict_proba(montar(v))[0, 1] >= lim
     for c, rotulo, a, b, passo, _ in CAMPOS:
+        if c in ("mes", "hora"):  # não são medições, ninguém muda o mês
+            continue
         teste = np.arange(a, b + passo / 2, max(passo, (b - a) / 60))
+        # a umidade de 3 horas antes também precisa ficar entre 0 e 100%
+        if c == "umidade":
+            teste = teste[(teste - v["umidade_var_3h"] >= 0) & (teste - v["umidade_var_3h"] <= 100)]
+        if c == "umidade_var_3h":
+            teste = teste[(v["umidade"] - teste >= 0) & (v["umidade"] - teste <= 100)]
         # a chuva em 1h, 3h e 6h precisa continuar em ordem
         if c in ("chuva_mm", "chuva_3h"):
             teste = teste[teste <= v["chuva_3h" if c == "chuva_mm" else "chuva_6h"]]
@@ -440,6 +476,8 @@ def prever(modelo, chave, *valores):
         antes = f"No exemplo original, a chance era {pct(p0, 1)}." if abs(p - p0) >= 5e-4 else "Mude uma medição para comparar."
         blocos.append(html.Div([html.H3(n), html.Span(pct(p, 1), className="valor"), html.Strong("O alerta toca" if p >= lim else "Sem alerta", className="alerta sim" if p >= lim else "alerta nao"),
                                 html.P(f"O alerta toca a partir de {pct(lim, 1)}. {antes}")], className="cartao"))
+    if X.orvalho[0] > horas.orvalho.max():
+        blocos.append(html.P(f"Cuidado: com essa temperatura e essa umidade, o ponto de orvalho seria {num(X.orvalho[0], 1)} °C. Isso nunca aconteceu na base do Recife, então a previsão é menos confiável.", className="aviso"))
     s, linha = explicar(modelo, X), X.iloc[0]
     texto = lambda c: MESES[int(v["mes"]) - 1] if c == "mês" else f"{int(v['hora'])}h" if c == "hora do dia" else escrever(c, linha[c])
     vezes, eixo = (100, "pontos de probabilidade") if modelo == "Random Forest" else (1, "log da chance")

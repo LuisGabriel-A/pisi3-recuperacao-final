@@ -1,4 +1,5 @@
 """Leitura dos dados do INMET, usada por todas as etapas depois da EDA inicial."""
+import re
 from pathlib import Path
 
 import numpy as np
@@ -6,6 +7,10 @@ import pandas as pd
 
 LIMITE_MM = 5  # chuva relevante: 5 mm ou mais somados nas próximas 3 horas
 ARQUIVO = Path(__file__).parent.parent / "dados" / "inmet_a301_recife_2018_2021.csv"
+NOMES = {"chuva_mm": "Chuva", "chuva_3h": "Chuva em 3h", "chuva_6h": "Chuva em 6h", "pressao": "Pressão", "temp": "Temperatura",
+         "orvalho": "Ponto de orvalho", "umidade": "Umidade", "vento_vel": "Vento", "rajada": "Rajada", "umidade_var_3h": "Mudança da umidade em 3h",
+         "temp_var_3h": "Mudança da temperatura em 3h", "pressao_var_3h": "Mudança da pressão em 3h", "mês": "Mês", "hora do dia": "Hora do dia"}
+MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
 COLUNAS = ["datetime", "chuva_mm", "pressao", "pressao_max", "pressao_min", "temp", "orvalho",
            "temp_max", "temp_min", "orvalho_max", "orvalho_min", "umidade_max", "umidade_min",
            "umidade", "vento_dir", "rajada", "vento_vel", "estacao"]
@@ -17,6 +22,19 @@ def carregar():
     df["mes"] = df.datetime.dt.month
     df["hora"] = df.datetime.dt.hour
     return df.drop(columns="estacao")
+
+
+def salvar(fig, nome):
+    """Troca o ponto por vírgula nos números da figura e guarda em figuras/."""
+    from matplotlib.ticker import FuncFormatter, ScalarFormatter
+    fig.canvas.draw()
+    for ax in fig.axes:
+        for eixo in (ax.xaxis, ax.yaxis):
+            if isinstance(eixo.get_major_formatter(), ScalarFormatter):
+                eixo.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}".replace(".", ",")))
+        for texto in [ax.title, *ax.texts]:
+            texto.set_text(re.sub(r"(?<=\d)\.(?=\d)", ",", texto.get_text()))
+    fig.savefig(ARQUIVO.parent.parent / "figuras" / f"{nome}.png", dpi=200, bbox_inches="tight")
 
 
 def criar_variaveis(d):
