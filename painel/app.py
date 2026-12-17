@@ -11,6 +11,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import shap
 from dash import Dash, Input, Output, dash_table, dcc, html
+from dash.exceptions import PreventUpdate
 from plotly.subplots import make_subplots
 
 PASTA = Path(__file__).parent / "dados"
@@ -106,7 +107,7 @@ ANOS = [2018, 2019, 2020, 2021]
 MEDIDAS = {"media": "Chuva média por hora (mm)", "freq": "Horas com chuva (%)", "forte": "Horas de chuva forte"}
 VARIAVEIS = {"umidade": "Umidade (%)", "temp": "Temperatura (°C)", "orvalho": "Ponto de orvalho (°C)", "pressao": "Pressão (hPa)"}
 tela_chuva = pagina(
-    "Quando chove no Recife?", "Medições de hora em hora da estação A301 do INMET, de 2018 a 2021. Mude os filtros e os gráficos se atualizam.",
+    "Quando chove no Recife?", "Medições de hora em hora da estação A301 do INMET, de 2018 a 2021. Entram só as 33.179 horas com todas as medições, sem contar o vento. Mude os filtros e os gráficos se atualizam.",
     html.Div([filtro("Anos", dcc.Checklist(ANOS, ANOS, id="anos", inline=True)), filtro("O que mostrar", opcoes("medida", MEDIDAS, "media"))], className="filtros"),
     faixa_numeros("numeros-chuva"),
     html.Div([grafico("chuva-mes", "Por mês"), grafico("chuva-hora", "Por hora do dia")], className="dupla"),
@@ -134,7 +135,7 @@ tela_modelos = pagina(
     faixa_numeros("numeros-modelos"),
     html.Div([grafico("modelo-curva", "Chuvas avisadas e alertas certos", "O ponto marca o limiar escolhido."),
               grafico("modelo-shap", "O que pesa na previsão (SHAP global)", "Participação de cada medição, nos dois modelos.")], className="dupla"),
-    html.Div([html.H3("O modelo avisa antes de a chuva começar?"), html.P("Parte das chuvas avisadas, conforme o que já tinha chovido nas 3 horas anteriores.", className="leitura"), html.Div(id="modelo-faixas", className="numeros")], className="bloco"),
+    html.Div([html.H3("O modelo avisa antes de a chuva começar?"), html.P("Parte das chuvas avisadas, conforme o que já tinha chovido nas 3 horas anteriores. Com 5 mm ou mais, o alerta toca em quase todas as horas, por isso quase nenhuma chuva escapa.", className="leitura"), html.Div(id="modelo-faixas", className="numeros")], className="bloco"),
     html.H3("Comparação em todo o teste de 2021, com o limiar de cada modelo"), html.Div(id="modelo-tabela"))
 
 # ---------- 4. justiça ----------
@@ -271,6 +272,8 @@ def cores(n):
 @app.callback(Output("numeros-grupos", "children"), Output("grupos-mapa", "figure"), Output("grupos-silhueta", "figure"), Output("grupos-escolha", "figure"), Output("grupos-tabela", "children"),
               Output("k", "disabled"), Input("algoritmo", "value"), Input("k", "value"))
 def ver_grupos(algoritmo, k):
+    if k is None:  # campo apagado
+        raise PreventUpdate
     kmeans = algoritmo == "K-Means"
     rotulo = horas[f"k{k}"] if kmeans else horas.hdbscan  # no HDBSCAN, 0 é ruído
     nomes = {g: f"{'G' if kmeans else 'H'}{g}" for g in sorted(rotulo.unique()) if g > 0}
@@ -330,6 +333,8 @@ def limiar_do_modelo(modelo):
 @app.callback(Output("limiar-texto", "children"), Output("numeros-modelos", "children"), Output("modelo-curva", "figure"), Output("modelo-faixas", "children"), Output("modelo-tabela", "children"),
               Input("modelo", "value"), Input("epoca", "value"), Input("limiar", "value"))
 def ver_modelo(modelo, epoca, limiar):
+    if limiar is None:  # campo apagado
+        raise PreventUpdate
     d = recife if epoca == "Todas" else recife[recife.estacao == epoca]
     real, exato = d.real.to_numpy() == 1, limiares["Recife"][modelo]["único"]
     corte = exato if limiar == round(exato * 100, 1) else limiar / 100  # no valor escolhido, usa o limiar exato do notebook
@@ -356,7 +361,7 @@ def ver_modelo(modelo, epoca, limiar):
             "A regra simples tem a maior acurácia e mesmo assim perde 6 em cada 10 chuvas. No Random Forest, a PR-AUC cai do treino para a validação, sinal de overfitting.")
     antes = d.chuva_3h.to_numpy().round(1)
     faixas = [("sem chuva nas 3 horas anteriores", antes == 0), ("com menos de 5 mm", (antes > 0) & (antes < 5)), ("com 5 mm ou mais", antes >= 5)]
-    faixas = [(pct(a[real & m].mean()) if (real & m).any() else "sem casos", f"{nome} ({num((real & m).sum())} horas)") for nome, m in faixas]
+    faixas = [(pct(a[real & m].mean()) if (real & m).any() else "sem casos", f"{nome} ({num((real & m).sum())} horas). O alarme falso é de {pct(a[~real & m].mean())}.") for nome, m in faixas]
     return texto, numeros(resumo), fig, numeros(faixas), [tabela(pd.DataFrame(linhas)), html.P(nota, className="leitura nota")]
 
 
@@ -436,13 +441,12 @@ def explicar(modelo, X):
 
 
 def contrafactual(modelo, v):
-    """Para cada medição, procura o valor mais próximo que inverte o alerta."""
-    m, lim, linhas = MODELOS[modelo], limiares["Recife"][modelo]["único"], []
-    agora = m.predict_proba(montar(v))[0, 1] >= lim
-    for c, rotulo, a, b, passo, _ in CAMPOS:
+    """Para cada medição, procura o valor mais próximo que inverte o alerta, no mesmo passo do controle."""
+    m, lim, testes = MODELOS[modelo], limiares["Recife"][modelo]["único"], {}
+    for c, _, a, b, passo, _ in CAMPOS:
         if c in ("mes", "hora"):  # não são medições, ninguém muda o mês
             continue
-        teste = np.arange(a, b + passo / 2, max(passo, (b - a) / 60))
+        teste = np.round(np.arange(a, b + passo / 2, passo), 1)
         # a umidade de 3 horas antes também precisa ficar entre 0 e 100%
         if c == "umidade":
             teste = teste[(teste - v["umidade_var_3h"] >= 0) & (teste - v["umidade_var_3h"] <= 100)]
@@ -453,9 +457,16 @@ def contrafactual(modelo, v):
             teste = teste[teste <= v["chuva_3h" if c == "chuva_mm" else "chuva_6h"]]
         if c in ("chuva_3h", "chuva_6h"):
             teste = teste[teste >= v["chuva_mm" if c == "chuva_3h" else "chuva_3h"]]
-        if not len(teste):
+        if len(teste):
+            testes[c] = teste
+    # uma previsão só para todos os valores, porque é bem mais rápido
+    alerta = m.predict_proba(pd.concat([montar(v), *(montar({**v, c: t}) for c, t in testes.items())]))[:, 1] >= lim
+    agora, linhas, k = alerta[0], [], 1
+    for c, rotulo, a, b, *_ in CAMPOS:
+        if c not in testes:
             continue
-        virou = teste[(m.predict_proba(montar({**v, c: teste}))[:, 1] >= lim) != agora]
+        virou = testes[c][alerta[k:k + len(testes[c])] != agora]
+        k += len(testes[c])
         if len(virou):
             alvo = virou[np.abs(virou - v[c]).argmin()]
             linhas.append((abs(alvo - v[c]) / (b - a), {"Medição": rotulo, "Agora": escrever(c, v[c]), "Passaria para": escrever(c, alvo)}))
@@ -467,16 +478,19 @@ def contrafactual(modelo, v):
 
 @app.callback(Output("previsao", "children"), Output("shap-local", "figure"), Output("contrafactual", "children"), Input("explicar", "value"), Input("caso", "value"), *[Input(f"v-{c}", "value") for c in IDS])
 def prever(modelo, chave, *valores):
+    if None in valores:  # campo apagado
+        raise PreventUpdate
     v = dict(zip(IDS, valores))
     v["chuva_3h"] = max(v["chuva_mm"], v["chuva_3h"])
     v["chuva_6h"] = max(v["chuva_3h"], v["chuva_6h"])
     X, X0, blocos = montar(v), montar(caso(chave)), []
     for n, m in MODELOS.items():
         p, p0, lim = m.predict_proba(X)[0, 1], m.predict_proba(X0)[0, 1], limiares["Recife"][n]["único"]
+        casas = 2 if pct(p, 1) == pct(lim, 1) else 1  # perto do limite, mostra a diferença
         antes = f"No exemplo original, a chance era {pct(p0, 1)}." if abs(p - p0) >= 5e-4 else "Mude uma medição para comparar."
-        blocos.append(html.Div([html.H3(n), html.Span(pct(p, 1), className="valor"), html.Strong("O alerta toca" if p >= lim else "Sem alerta", className="alerta sim" if p >= lim else "alerta nao"),
-                                html.P(f"O alerta toca a partir de {pct(lim, 1)}. {antes}")], className="cartao"))
-    if X.orvalho[0] > horas.orvalho.max():
+        blocos.append(html.Div([html.H3(n), html.Span(pct(p, casas), className="valor"), html.Strong("O alerta toca" if p >= lim else "Sem alerta", className="alerta sim" if p >= lim else "alerta nao"),
+                                html.P(f"O alerta toca a partir de {pct(lim, casas)}. {antes}")], className="cartao"))
+    if not horas.orvalho.min() <= X.orvalho[0] <= horas.orvalho.max():
         blocos.append(html.P(f"Cuidado: com essa temperatura e essa umidade, o ponto de orvalho seria {num(X.orvalho[0], 1)} °C. Isso nunca aconteceu na base do Recife, então a previsão é menos confiável.", className="aviso"))
     s, linha = explicar(modelo, X), X.iloc[0]
     texto = lambda c: MESES[int(v["mes"]) - 1] if c == "mês" else f"{int(v['hora'])}h" if c == "hora do dia" else escrever(c, linha[c])

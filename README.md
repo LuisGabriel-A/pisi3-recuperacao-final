@@ -4,19 +4,18 @@ Trabalho individual da final de PISI3 (BSI, UFRPE, 2026.2), feito por **Luís Ga
 
 **[Painel interativo](https://chuva-recife.onrender.com)** · **[Artigo](https://docs.google.com/document/d/1a1lcAwiOFRxLpirj3x_f81OGIOIxEWxc2lwt1PJtedU/edit?usp=sharing)** · **[Notebooks](#onde-ver-cada-parte)**
 
-Eu usei dados de hora em hora de uma estação meteorológica do Recife para responder às duas primeiras perguntas. Para a terceira, usei também as outras capitais do Brasil.
+Eu usei dados de hora em hora de uma estação meteorológica do Recife para responder a duas perguntas. Para comparar as regiões, usei também as outras capitais do Brasil.
 
-1. **Existem tipos de tempo parecidos, e algum deles concentra a chuva forte?** (clusterização)
-2. **Com o que se sabe agora, vai chover 5 mm ou mais nas próximas 3 horas?** (classificação)
-3. **Esse tipo de modelo avisa a chuva do mesmo jeito em todas as regiões?** (justiça)
+1. **As horas do Recife formam tipos de tempo, e algum deles concentra a chuva forte?** (clusterização)
+2. **Com as medições de agora, é possível prever 5 mm ou mais de chuva nas próximas 3 horas, e o acerto é igual em épocas, horários e regiões diferentes?** (classificação e justiça)
 
 ## Principais resultados
 
 - Eu encontrei seis tipos de tempo. Um deles, o das noites úmidas, tem 21% das horas e reúne 68% da chuva forte.
-- O Random Forest foi melhor no geral. A Regressão Logística avisa mais chuvas (82% contra 70%), mas com o dobro de alarmes falsos.
-- Os modelos avisam bem quando já está chovendo. Se não choveu nas últimas 3 horas, o Random Forest avisa só 10% das chuvas e a Regressão Logística 43%.
+- Entre os dois modelos, o Random Forest foi melhor no geral. A Regressão Logística avisa mais chuvas (82% contra 70%), mas com o dobro de alarmes falsos.
+- Quando já choveu bastante, os modelos avisam quase todas as chuvas, mas com muitos alarmes falsos. Se não choveu nas últimas 3 horas, o Random Forest avisa só 10% das chuvas e a Regressão Logística 43%.
 - No Recife, o Random Forest avisa 76% das chuvas na época chuvosa e 45% na seca. Com um limiar para cada época, essa diferença caiu de 31 para 13 pontos. O limiar é a chance de chuva a partir da qual o alerta toca.
-- No Brasil, o Random Forest avisa 66% das chuvas no Sul e só 41% no Centro-Oeste. Com um limiar para cada região, a diferença caiu de 25 para 9 pontos.
+- No Brasil, o Random Forest avisa 66% das chuvas no Sul e só 41% no Centro-Oeste. Com um limiar para cada região, a diferença caiu de 25 para 9 pontos, mas entre as capitais ela quase não mudou.
 
 ## Painel interativo
 
@@ -37,7 +36,7 @@ Eu montei um painel em Dash com os resultados. Nele, você muda os filtros, esco
 | [A chuva](https://chuva-recife.onrender.com/#chuva) | Filtrar por ano e trocar a medida |
 | [Tipos de tempo](https://chuva-recife.onrender.com/#grupos) | Trocar o algoritmo e mudar o k de 2 a 20 |
 | [Modelos](https://chuva-recife.onrender.com/#modelos) | Trocar o modelo, a época do ano e o limiar, e ver o que acontece com os alarmes falsos |
-| [Justiça](https://chuva-recife.onrender.com/#justica) | Comparar regiões, estações do ano e períodos do dia, com um limiar para todos ou um para cada grupo |
+| [Justiça](https://chuva-recife.onrender.com/#justica) | Comparar regiões, estações do ano e períodos do dia. Nas regiões e nas estações, dá para usar um limiar para cada grupo |
 | [Testar a previsão](https://chuva-recife.onrender.com/#teste) | Mudar as medições, ver a nova chance de chuva, o que pesou nela e qual mudança viraria o alerta |
 
 ## Onde ver cada parte
@@ -67,7 +66,7 @@ Eu não testei o modelo do Recife no resto do Brasil, porque ele nunca viu o cli
 
 ### Recife (notebooks 01, 02 e 03)
 
-Eu usei os dados da estação automática **A301 (Recife)**, do [INMET](https://portal.inmet.gov.br/dadoshistoricos). Eles vão de janeiro de 2018 a novembro de 2021 e somam 33.371 horas, e 33.179 têm todas as medições. Cada linha é uma hora. O [dicionário de dados](dados/README.md) explica cada coluna.
+Eu usei os dados da estação automática **A301 (Recife)**, do [INMET](https://portal.inmet.gov.br/dadoshistoricos). Eles vão de janeiro de 2018 a novembro de 2021 e somam 33.371 horas, e 33.179 têm todas as medições, sem contar o vento. Cada linha é uma hora. O [dicionário de dados](dados/README.md) explica cada coluna.
 
 | Grupo de variáveis | Unidade | Uso |
 |---|---|---|
@@ -97,7 +96,7 @@ O arquivo pronto é [inmet_capitais_2018_2021.csv.gz](dados/inmet_capitais_2018_
 
 - Chove mais de abril a agosto, e mais de madrugada do que à tarde.
 - Nas horas com chuva, a umidade mediana sobe de 75% para 91%, e a temperatura cai de 26,2 °C para 23,8 °C.
-- Não chove em 86,3% das horas.
+- Em 86,3% das horas não choveu. Em 0,2%, a chuva não foi medida.
 
 ![Correlação entre as variáveis](figuras/correlacao.png)
 
@@ -109,7 +108,7 @@ Eu padronizei as 12 variáveis de pressão, temperatura, ponto de orvalho e umid
 
 ![Cotovelo e silhueta média para k de 2 a 20](figuras/escolha_do_k.png)
 
-Eu escolhi k = 6. Com 2, 3 ou 4 grupos a silhueta é maior, mas são poucos grupos para descrever o tempo. De k = 5 em diante, a maior é a de k = 6 (0,27), que também está na região do cotovelo. O valor é baixo porque o tempo muda aos poucos e os grupos se misturam. Por isso eu uso os grupos para descrever o tempo, e não como uma divisão fixa. O próximo gráfico mostra o tamanho e a silhueta de cada grupo.
+Eu escolhi k = 6. Com 2, 3 ou 4 grupos a silhueta é maior, mas são poucos grupos para descrever o tempo. De k = 5 em diante, a maior é a de k = 6 (0,27), que também está na região do cotovelo. O valor é baixo porque o tempo muda aos poucos e os grupos se misturam. Por isso eu uso os grupos para descrever o tempo, e não como uma divisão fixa. O próximo gráfico mostra o tamanho e a silhueta de cada grupo. Nele, a média de k = 6 aparece como 0,26, porque usei outra amostra de horas.
 
 ![Silhueta por cluster para k igual a 2, 4, 6 e 8](figuras/silhueta_por_cluster.png)
 
@@ -139,7 +138,7 @@ Eu treinei os dois modelos com 2018 a 2020 e testei em 2021, um ano que eles nun
 | PR-AUC no treino | 0,24 | 0,31 | | |
 | PR-AUC na validação cruzada | 0,24 | 0,24 | | |
 
-As regras não usam modelo. A simples avisa quando já choveu 5 mm ou mais nas últimas 3 horas. A calibrada usa 1,2 mm, o valor com maior F2 na validação. O Random Forest ficou na frente das duas, mas por pouco no F2. A Regressão Logística perdeu para a regra calibrada no F2.
+As regras não usam modelo. A simples avisa quando já choveu 5 mm ou mais nas últimas 3 horas. A calibrada usa 1,2 mm, o valor com maior F2 na validação. Na PR-AUC, os dois modelos foram melhores que as regras. No F2, a diferença do Random Forest para a regra calibrada é pequena e pode ser acaso, e a Regressão Logística ficou atrás das duas regras.
 
 Os dois modelos foram melhores no teste do que na validação. Acho que é porque 2021 teve mais chuva desse tipo.
 
@@ -149,19 +148,19 @@ Eu notei sinal de overfitting no Random Forest, porque ele vai melhor no treino 
 
 Aqui, "chuva avisada" é uma hora antes de chuva relevante em que o alerta tocou.
 
-| O que tinha chovido nas 3 horas anteriores | Horas no teste | Regressão Logística | Random Forest |
+| O que tinha chovido nas 3 horas anteriores | Horas com chuva relevante | Chuvas avisadas (Regressão Logística e Random Forest) | Alarme falso (Regressão Logística e Random Forest) |
 |---|---|---|---|
-| Nada | 81 | 43% | 10% |
-| Menos de 5 mm | 134 | 87% | 78% |
-| 5 mm ou mais | 139 | 99% | 99% |
+| Nada | 81 | 43% e 10% | 16% e 1% |
+| Menos de 5 mm | 134 | 87% e 78% | 63% e 46% |
+| 5 mm ou mais | 139 | 99% e 99% | 97% e 96% |
 
-Esse é o maior limite do trabalho. O Random Forest ajuda mais a saber se a chuva vai continuar ou aumentar do que a saber quando ela vai começar.
+Esse é o maior limite do trabalho. Depois de uma chuva maior, o alerta toca quase sempre, por isso quase nenhuma chuva escapa. Já o começo da chuva quase não é avisado, principalmente no Random Forest.
 
 ### SHAP: o que pesa na previsão
 
 ![Participação de cada variável na previsão dos dois modelos](figuras/shap_comparacao.png)
 
-O gráfico usa escalas diferentes para cada modelo, então ele mostra mais a ordem do que o tamanho. Para comparar com a mesma régua, eu embaralhei cada grupo de medições e vi quanto a PR-AUC caía. A chuva recente foi a que mais pesou nos dois. O Random Forest depende quase só dela, e a Regressão Logística também usa bastante a umidade e o ponto de orvalho. No notebook, eu também explico uma chuva que os modelos avisaram e uma que eles perderam.
+O gráfico usa escalas diferentes para cada modelo, então ele mostra mais a ordem do que o tamanho. Para comparar com a mesma régua, eu embaralhei cada grupo de medições e vi quanto a PR-AUC caía. A chuva recente foi a que mais pesou nos dois. O Random Forest depende principalmente dela, e a Regressão Logística também usa bastante a umidade e o ponto de orvalho. No notebook, eu também explico uma chuva que os modelos avisaram e uma que eles perderam.
 
 ### Justiça no Recife: o modelo avisa igual em todas as épocas?
 
@@ -175,7 +174,7 @@ A base não tem dados de pessoas, então eu comparei as estações do ano e os p
 
 Não avisa. O Centro-Oeste é a região com menos avisos. Quando já estava chovendo, o Random Forest avisa entre 83% e 87% das chuvas em todas as regiões. Só que, no Centro-Oeste, 55% das chuvas vêm sem chuva nas 3 horas anteriores, e aí ele quase não avisa.
 
-As capitais também são diferentes dentro da mesma região. Cuiabá tem o menor recall (18%), e o alarme falso do Norte vem de Belém (25%, contra 9% em Manaus e 5% em Palmas).
+As capitais também são diferentes dentro da mesma região. No Random Forest, Cuiabá tem o menor recall (18%), e as outras três capitais do Centro-Oeste ficam entre 43% e 45%. No Norte, Belém tem 72% de recall e 25% de alarme falso. Manaus e Palmas têm perto de 38% de recall e menos de 10% de alarme falso. Então a região não explica tudo.
 
 Com um limiar para cada região, o Random Forest passou a avisar entre 54% e 63% das chuvas em todas elas, e os alarmes falsos no Centro-Oeste subiram de 5% para 10%. Entre as capitais, a distância quase não mudou, de 54 para 51 pontos.
 
